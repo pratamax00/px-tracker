@@ -345,7 +345,7 @@ fun ExpressiveDualFabOverlay(
         AnimatedVisibility(
             visible = radialActive,
             enter = fadeIn(tween(120)) + scaleIn(MotionTokens.SpringExpressiveFloat, initialScale = 0.6f),
-            exit = fadeOut(tween(100)) + scaleOut(initialScale = 0.6f),
+            exit = fadeOut(tween(100)) + scaleOut(targetScale = 0.6f),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 18.dp, bottom = 20.dp)
@@ -579,7 +579,7 @@ fun PeriodDropdownOverlay(
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(150)) + scaleIn(MotionTokens.SpringExpressiveFloat, initialScale = 0.88f),
-        exit = fadeOut(tween(120)) + scaleOut(initialScale = 0.92f)
+        exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.92f)
     ) {
         Box(
             modifier = Modifier
