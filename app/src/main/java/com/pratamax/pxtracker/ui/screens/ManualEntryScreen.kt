@@ -1,5 +1,7 @@
 package com.pratamax.pxtracker.ui.screens
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -32,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -55,8 +60,10 @@ import com.pratamax.pxtracker.data.TransactionDraft
 import com.pratamax.pxtracker.data.TransactionType
 import com.pratamax.pxtracker.ui.components.ExpressiveSegmentedToggle
 import com.pratamax.pxtracker.ui.components.GlassCircleButton
+import com.pratamax.pxtracker.ui.components.bounceClick
 import com.pratamax.pxtracker.ui.theme.LocalPxColors
 import com.pratamax.pxtracker.ui.theme.LocalPxStrings
+import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,6 +77,7 @@ fun ManualEntryScreen(
 ) {
     val colors = LocalPxColors.current
     val strings = LocalPxStrings.current
+    val context = LocalContext.current
 
     var type by remember { mutableStateOf(initialDraft.type) }
     var amountText by remember {
@@ -86,6 +94,9 @@ fun ManualEntryScreen(
     var title by remember { mutableStateOf(initialDraft.title) }
     var note by remember { mutableStateOf(initialDraft.note) }
     var location by remember { mutableStateOf(initialDraft.location) }
+    val itemList = remember { mutableStateListOf<String>().apply { addAll(initialDraft.items) } }
+    var newItemInput by remember { mutableStateOf("") }
+    var showItemsField by remember { mutableStateOf(initialDraft.items.isNotEmpty()) }
     var showNoteField by remember { mutableStateOf(initialDraft.note.isNotBlank()) }
     var showLocationField by remember { mutableStateOf(initialDraft.location.isNotBlank()) }
     var timestampMs by remember { mutableLongStateOf(initialDraft.timestampEpochMs) }
@@ -358,7 +369,7 @@ fun ManualEntryScreen(
                 }
             }
 
-            // Date & Time Row
+            // Interactive Date & Time Row (Native DatePicker & TimePicker!)
             item {
                 Row(
                     modifier = Modifier
@@ -366,6 +377,21 @@ fun ManualEntryScreen(
                         .clip(RoundedCornerShape(16.dp))
                         .background(colors.surface)
                         .border(1.dp, colors.border, RoundedCornerShape(16.dp))
+                        .bounceClick(pressedScale = 0.98f) {
+                            val cal = Calendar.getInstance().apply { timeInMillis = timestampMs }
+                            DatePickerDialog(
+                                context,
+                                { _, y, m, d ->
+                                    cal.set(Calendar.YEAR, y)
+                                    cal.set(Calendar.MONTH, m)
+                                    cal.set(Calendar.DAY_OF_MONTH, d)
+                                    timestampMs = cal.timeInMillis
+                                },
+                                cal.get(Calendar.YEAR),
+                                cal.get(Calendar.MONTH),
+                                cal.get(Calendar.DAY_OF_MONTH)
+                            ).show()
+                        }
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -377,10 +403,24 @@ fun ManualEntryScreen(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Text(strings.transactionTime, color = colors.textMuted, fontSize = 11.sp)
+                        Text("${strings.transactionTime} • ketuk untuk ubah", color = colors.textMuted, fontSize = 11.sp)
                     }
                     Box(
                         modifier = Modifier
+                            .bounceClick(pressedScale = 0.92f) {
+                                val cal = Calendar.getInstance().apply { timeInMillis = timestampMs }
+                                TimePickerDialog(
+                                    context,
+                                    { _, h, min ->
+                                        cal.set(Calendar.HOUR_OF_DAY, h)
+                                        cal.set(Calendar.MINUTE, min)
+                                        timestampMs = cal.timeInMillis
+                                    },
+                                    cal.get(Calendar.HOUR_OF_DAY),
+                                    cal.get(Calendar.MINUTE),
+                                    true
+                                ).show()
+                            }
                             .clip(RoundedCornerShape(10.dp))
                             .background(colors.elevated)
                             .border(1.dp, colors.border, RoundedCornerShape(10.dp))
@@ -392,6 +432,86 @@ fun ManualEntryScreen(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
+                    }
+                }
+            }
+
+            // Optional Line Items
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .bounceClick(pressedScale = 0.98f) { showItemsField = !showItemsField }
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(colors.surface)
+                            .border(1.dp, colors.border, RoundedCornerShape(16.dp))
+                            .padding(horizontal = 16.dp, vertical = 13.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (itemList.isEmpty()) "Tambah item" else "Item (${itemList.size})",
+                            color = colors.textSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(if (showItemsField) "−" else "+", color = colors.textSecondary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
+                    AnimatedVisibility(visible = showItemsField) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(colors.surface)
+                                    .border(1.dp, colors.border, RoundedCornerShape(16.dp))
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    if (newItemInput.isEmpty()) Text("Nama item (mis. Es Kopi)", color = colors.textMuted, fontSize = 13.sp)
+                                    BasicTextField(
+                                        value = newItemInput,
+                                        onValueChange = { newItemInput = it },
+                                        singleLine = true,
+                                        textStyle = TextStyle(color = colors.textPrimary, fontSize = 13.sp),
+                                        cursorBrush = SolidColor(colors.primaryCta),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .bounceClick(pressedScale = 0.92f) {
+                                            val clean = newItemInput.trim()
+                                            if (clean.isNotEmpty()) {
+                                                itemList.add(clean)
+                                                newItemInput = ""
+                                            }
+                                        }
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(colors.primaryCta)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text("+", color = colors.onPrimaryCta, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            if (itemList.isNotEmpty()) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(itemList.toList()) { itName ->
+                                        Box(
+                                            modifier = Modifier
+                                                .bounceClick(pressedScale = 0.93f) { itemList.remove(itName) }
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(colors.elevated)
+                                                .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+                                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                        ) {
+                                            Text("$itName ×", color = colors.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -496,7 +616,8 @@ fun ManualEntryScreen(
                                 categoryId = selectedCategory?.id ?: "cat_other",
                                 timestampEpochMs = timestampMs,
                                 note = note.trim(),
-                                location = location.trim()
+                                location = location.trim(),
+                                items = itemList.toList()
                             )
                         )
                     },

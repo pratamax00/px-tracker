@@ -1,8 +1,8 @@
 package com.pratamax.pxtracker.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +47,7 @@ import com.pratamax.pxtracker.ui.components.GlassCircleButton
 import com.pratamax.pxtracker.ui.components.LiquidGlassSurface
 import com.pratamax.pxtracker.ui.components.PxIcons
 import com.pratamax.pxtracker.ui.components.TransactionRowCard
+import com.pratamax.pxtracker.ui.components.bounceClick
 import com.pratamax.pxtracker.ui.theme.LocalPxColors
 import com.pratamax.pxtracker.ui.theme.LocalPxStrings
 
@@ -65,13 +68,14 @@ fun HomeScreen(
     onOpenPeriodPicker: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenNotifications: () -> Unit,
-    onOpenAnalyticsDetail: () -> Unit,
+    onOpenAnalyticsDetail: (TransactionType) -> Unit,
     onTransactionClick: (Transaction) -> Unit
 ) {
     val colors = LocalPxColors.current
     val strings = LocalPxStrings.current
 
     var txTypeFilter by remember { mutableIntStateOf(0) } // 0: All, 1: Expense, 2: Income
+    val collapsedDays = remember { mutableStateMapOf<Long, Boolean>() }
     val filterLabels = listOf(strings.all, strings.expense, strings.income)
 
     val periodTxs = remember(transactions, periodFilter) {
@@ -103,7 +107,7 @@ fun HomeScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 112.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 114.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Top Header Bar
@@ -122,7 +126,7 @@ fun HomeScreen(
                 LiquidGlassSurface(
                     shape = RoundedCornerShape(20.dp),
                     elevation = 8.dp,
-                    modifier = Modifier.clickable(onClick = onOpenPeriodPicker)
+                    modifier = Modifier.bounceClick(pressedScale = 0.94f, onClick = onOpenPeriodPicker)
                 ) {
                     Text(
                         text = "$periodLabel  ▾",
@@ -154,27 +158,38 @@ fun HomeScreen(
             }
         }
 
-        // Total Saldo Hero
+        // Total Saldo Hero (Interactive Privacy Toggle)
         item(key = "hero_balance") {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .clickable(onClick = onToggleBalanceHidden)
+                    .bounceClick(pressedScale = 0.96f, onClick = onToggleBalanceHidden)
+                    .clip(RoundedCornerShape(22.dp))
                     .padding(vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = strings.totalBalance,
-                    color = colors.textSecondary,
-                    fontSize = 13.sp
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = strings.totalBalance,
+                        color = colors.textSecondary,
+                        fontSize = 13.sp
+                    )
+                    Icon(
+                        imageVector = if (isBalanceHidden) PxIcons.EyeOff else PxIcons.Eye,
+                        contentDescription = null,
+                        tint = colors.textMuted,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
                 Spacer(Modifier.height(6.dp))
                 AnimatedRupiahText(
                     amount = totalBalance,
                     masked = isBalanceHidden,
                     color = colors.textPrimary,
-                    fontSize = 31.sp,
+                    fontSize = 32.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -196,10 +211,10 @@ fun HomeScreen(
                     )
                     Box(
                         modifier = Modifier
+                            .bounceClick(pressedScale = 0.93f) { onOpenAnalyticsDetail(TransactionType.EXPENSE) }
                             .clip(RoundedCornerShape(14.dp))
                             .background(colors.surface)
                             .border(1.dp, colors.border, RoundedCornerShape(14.dp))
-                            .clickable(onClick = onOpenAnalyticsDetail)
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Text(
@@ -215,14 +230,14 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Pemasukan Card
+                    // Pemasukan Card -> Opens Analytics on INCOME tab
                     Column(
                         modifier = Modifier
                             .weight(1f)
+                            .bounceClick(pressedScale = 0.96f) { onOpenAnalyticsDetail(TransactionType.INCOME) }
                             .clip(RoundedCornerShape(20.dp))
                             .background(colors.surface)
                             .border(1.dp, colors.border, RoundedCornerShape(20.dp))
-                            .clickable(onClick = onOpenAnalyticsDetail)
                             .padding(14.dp)
                     ) {
                         Box(
@@ -251,14 +266,14 @@ fun HomeScreen(
                         )
                     }
 
-                    // Pengeluaran Card
+                    // Pengeluaran Card -> Opens Analytics on EXPENSE tab
                     Column(
                         modifier = Modifier
                             .weight(1f)
+                            .bounceClick(pressedScale = 0.96f) { onOpenAnalyticsDetail(TransactionType.EXPENSE) }
                             .clip(RoundedCornerShape(20.dp))
                             .background(colors.surface)
                             .border(1.dp, colors.border, RoundedCornerShape(20.dp))
-                            .clickable(onClick = onOpenAnalyticsDetail)
                             .padding(14.dp)
                     ) {
                         Box(
@@ -307,15 +322,15 @@ fun HomeScreen(
                 )
                 Box(
                     modifier = Modifier
+                        .bounceClick(pressedScale = 0.93f) { txTypeFilter = (txTypeFilter + 1) % filterLabels.size }
                         .clip(RoundedCornerShape(14.dp))
-                        .background(colors.surface)
+                        .background(if (txTypeFilter != 0) colors.primaryCta else colors.surface)
                         .border(1.dp, colors.border, RoundedCornerShape(14.dp))
-                        .clickable { txTypeFilter = (txTypeFilter + 1) % filterLabels.size }
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(
                         text = "${filterLabels[txTypeFilter]} ▾",
-                        color = colors.textSecondary,
+                        color = if (txTypeFilter != 0) colors.onPrimaryCta else colors.textSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -339,6 +354,7 @@ fun HomeScreen(
             }
         } else {
             grouped.forEach { (dayStart, dayTxs) ->
+                val isCollapsed = collapsedDays[dayStart] == true
                 val dayNet = dayTxs.sumOf {
                     when (it.type) {
                         TransactionType.INCOME -> it.amount
@@ -350,15 +366,28 @@ fun HomeScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .animateItem()
+                            .bounceClick(pressedScale = 0.98f) {
+                                collapsedDays[dayStart] = !isCollapsed
+                            }
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = Formatters.dayGroupLabel(dayStart, strings.today, strings.yesterday),
-                            color = colors.textSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = Formatters.dayGroupLabel(dayStart, strings.today, strings.yesterday),
+                                color = colors.textSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (isCollapsed) "▸ (${dayTxs.size})" else "▾",
+                                color = colors.textMuted,
+                                fontSize = 11.sp
+                            )
+                        }
                         Text(
                             text = Formatters.formatRupiah(dayNet, withSign = true),
                             color = if (dayNet >= 0) colors.income else colors.textSecondary,
@@ -367,13 +396,16 @@ fun HomeScreen(
                         )
                     }
                 }
-                items(dayTxs, key = { it.id }) { tx ->
-                    TransactionRowCard(
-                        transaction = tx,
-                        account = accountsById[tx.accountId],
-                        category = categoriesById[tx.categoryId],
-                        onClick = { onTransactionClick(tx) }
-                    )
+                if (!isCollapsed) {
+                    items(dayTxs, key = { it.id }) { tx ->
+                        TransactionRowCard(
+                            transaction = tx,
+                            account = accountsById[tx.accountId],
+                            category = categoriesById[tx.categoryId],
+                            onClick = { onTransactionClick(tx) },
+                            modifier = Modifier.animateItem()
+                        )
+                    }
                 }
             }
         }

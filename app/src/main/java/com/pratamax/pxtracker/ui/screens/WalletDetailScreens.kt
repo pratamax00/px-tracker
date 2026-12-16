@@ -59,7 +59,9 @@ import com.pratamax.pxtracker.ui.components.PxIcons
 import com.pratamax.pxtracker.ui.components.SlideToSaveButton
 import com.pratamax.pxtracker.ui.components.TransactionRowCard
 import com.pratamax.pxtracker.ui.components.VoiceAuroraWaveCanvas
+import androidx.compose.animation.AnimatedVisibility
 import com.pratamax.pxtracker.ui.components.WalletCardVisual
+import com.pratamax.pxtracker.ui.components.bounceClick
 import com.pratamax.pxtracker.ui.theme.LocalPxColors
 import com.pratamax.pxtracker.ui.theme.LocalPxStrings
 import java.util.Calendar
@@ -236,6 +238,7 @@ fun SubscriptionDetailScreen(
     paymentHistory: List<Transaction>,
     onBack: () -> Unit,
     onMarkPaid: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
     onTransactionClick: (Transaction) -> Unit
 ) {
@@ -310,9 +313,9 @@ fun SubscriptionDetailScreen(
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp)
+                        .bounceClick(pressedScale = 0.96f, onClick = onMarkPaid)
                         .clip(RoundedCornerShape(24.dp))
-                        .background(colors.primaryCta)
-                        .clickable(onClick = onMarkPaid),
+                        .background(colors.primaryCta),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -321,14 +324,30 @@ fun SubscriptionDetailScreen(
                     Text(strings.markPaid, color = colors.onPrimaryCta, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
 
+                Row(
+                    modifier = Modifier
+                        .height(48.dp)
+                        .bounceClick(pressedScale = 0.95f, onClick = onEdit)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(colors.surface)
+                        .border(1.dp, colors.border, RoundedCornerShape(24.dp))
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.Edit, null, tint = colors.textPrimary, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.edit, color = colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+
                 Box(
                     modifier = Modifier
                         .height(48.dp)
+                        .bounceClick(pressedScale = 0.95f, onClick = onDelete)
                         .clip(RoundedCornerShape(24.dp))
                         .background(colors.expenseSoft)
                         .border(1.dp, colors.expense.copy(alpha = 0.4f), RoundedCornerShape(24.dp))
-                        .clickable(onClick = onDelete)
-                        .padding(horizontal = 20.dp),
+                        .padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(strings.delete, color = colors.expense, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -496,15 +515,22 @@ fun VoiceListeningOverlay(
 @Composable
 fun VoiceConfirmationSheetContent(
     draft: TransactionDraft,
-    account: Account?,
-    category: Category?,
-    onToggleType: (TransactionType) -> Unit,
+    accounts: List<Account>,
+    categories: List<Category>,
+    onUpdateDraft: (TransactionDraft) -> Unit,
     onEditFull: () -> Unit,
     onSlideSave: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = LocalPxColors.current
     val strings = LocalPxStrings.current
+    var showAccountPicker by remember { mutableStateOf(false) }
+    var showCategoryPicker by remember { mutableStateOf(false) }
+
+    val account = accounts.firstOrNull { it.id == draft.accountId } ?: accounts.firstOrNull()
+    val filteredCats = remember(categories, draft.type) { categories.filter { it.type == draft.type } }
+    val category = filteredCats.firstOrNull { it.id == draft.categoryId } ?: filteredCats.firstOrNull()
+
     val signedAmount = if (draft.type == TransactionType.INCOME) {
         Formatters.formatRupiah(draft.amount, withSign = true)
     } else {
@@ -532,9 +558,9 @@ fun VoiceConfirmationSheetContent(
             Box(
                 modifier = Modifier
                     .size(32.dp)
+                    .bounceClick(pressedScale = 0.90f, onClick = onDismiss)
                     .clip(CircleShape)
-                    .background(colors.elevated)
-                    .clickable(onClick = onDismiss),
+                    .background(colors.elevated),
                 contentAlignment = Alignment.Center
             ) {
                 Text("×", color = colors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -547,7 +573,9 @@ fun VoiceConfirmationSheetContent(
             options = listOf(strings.expense, strings.income),
             selectedIndex = if (draft.type == TransactionType.EXPENSE) 0 else 1,
             onSelect = { idx ->
-                onToggleType(if (idx == 0) TransactionType.EXPENSE else TransactionType.INCOME)
+                val nextType = if (idx == 0) TransactionType.EXPENSE else TransactionType.INCOME
+                val nextCat = categories.firstOrNull { it.type == nextType }?.id ?: draft.categoryId
+                onUpdateDraft(draft.copy(type = nextType, categoryId = nextCat))
             }
         )
 
@@ -570,14 +598,74 @@ fun VoiceConfirmationSheetContent(
         ) {
             DetailMetaBox(
                 title = account?.name ?: "-",
-                subtitle = strings.sourceAccount,
-                modifier = Modifier.weight(1f)
+                subtitle = "${strings.sourceAccount} ▾",
+                modifier = Modifier
+                    .weight(1f)
+                    .bounceClick(pressedScale = 0.96f) {
+                        showAccountPicker = !showAccountPicker
+                        showCategoryPicker = false
+                    }
             )
             DetailMetaBox(
                 title = category?.name ?: "-",
-                subtitle = strings.category,
-                modifier = Modifier.weight(1f)
+                subtitle = "${strings.category} ▾",
+                modifier = Modifier
+                    .weight(1f)
+                    .bounceClick(pressedScale = 0.96f) {
+                        showCategoryPicker = !showCategoryPicker
+                        showAccountPicker = false
+                    }
             )
+        }
+
+        AnimatedVisibility(visible = showAccountPicker) {
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(accounts, key = { it.id }) { acc ->
+                    val active = acc.id == draft.accountId
+                    Box(
+                        modifier = Modifier
+                            .bounceClick(pressedScale = 0.93f) {
+                                onUpdateDraft(draft.copy(accountId = acc.id))
+                                showAccountPicker = false
+                            }
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (active) colors.primaryCta else colors.elevated)
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(acc.name, color = if (active) colors.onPrimaryCta else colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(visible = showCategoryPicker) {
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(filteredCats, key = { it.id }) { cat ->
+                    val active = cat.id == draft.categoryId
+                    Box(
+                        modifier = Modifier
+                            .bounceClick(pressedScale = 0.93f) {
+                                onUpdateDraft(draft.copy(categoryId = cat.id))
+                                showCategoryPicker = false
+                            }
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (active) colors.primaryCta else colors.elevated)
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(cat.name, color = if (active) colors.onPrimaryCta else colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(10.dp))
@@ -610,10 +698,10 @@ fun VoiceConfirmationSheetContent(
             Box(
                 modifier = Modifier
                     .size(56.dp)
+                    .bounceClick(pressedScale = 0.92f, onClick = onEditFull)
                     .clip(CircleShape)
                     .background(colors.elevated)
-                    .border(1.dp, colors.border, CircleShape)
-                    .clickable(onClick = onEditFull),
+                    .border(1.dp, colors.border, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Filled.Edit, null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
@@ -747,17 +835,20 @@ fun TransferSheetContent(
 @Composable
 fun AddSubscriptionSheetContent(
     accounts: List<Account>,
+    editingSubscription: Subscription? = null,
     onSave: (Subscription) -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = LocalPxColors.current
     val strings = LocalPxStrings.current
 
-    var name by remember { mutableStateOf("") }
-    var amountText by remember { mutableStateOf("") }
-    var cycle by remember { mutableStateOf(SubscriptionCycle.MONTHLY) }
-    var accountId by remember { mutableStateOf(accounts.firstOrNull()?.id) }
-    var colorHex by remember { mutableStateOf(0xFFB91C1C) }
+    var name by remember { mutableStateOf(editingSubscription?.name ?: "") }
+    var amountText by remember {
+        mutableStateOf(if (editingSubscription != null) editingSubscription.amount.toString() else "")
+    }
+    var cycle by remember { mutableStateOf(editingSubscription?.cycle ?: SubscriptionCycle.MONTHLY) }
+    var accountId by remember { mutableStateOf(editingSubscription?.accountId ?: accounts.firstOrNull()?.id) }
+    var colorHex by remember { mutableStateOf(editingSubscription?.colorHex ?: 0xFFB91C1C) }
 
     val amount = amountText.filter { it.isDigit() }.toLongOrNull() ?: 0L
     val valid = name.isNotBlank() && amount > 0L
@@ -770,7 +861,12 @@ fun AddSubscriptionSheetContent(
             .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(strings.addSubscriptionTitle, color = colors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(
+            text = if (editingSubscription != null) "Ubah Langganan" else strings.addSubscriptionTitle,
+            color = colors.textPrimary,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold
+        )
 
         Box(
             modifier = Modifier
@@ -852,10 +948,11 @@ fun AddSubscriptionSheetContent(
                 .clip(RoundedCornerShape(25.dp))
                 .background(if (valid) colors.primaryCta else colors.elevated)
                 .clickable(enabled = valid) {
-                    val nextDue = Calendar.getInstance().apply { add(Calendar.MONTH, 1) }.timeInMillis
+                    val nextDue = editingSubscription?.nextDueDateEpochMs
+                        ?: Calendar.getInstance().apply { add(Calendar.MONTH, 1) }.timeInMillis
                     onSave(
                         Subscription(
-                            id = "sub_${UUID.randomUUID().toString().take(8)}",
+                            id = editingSubscription?.id ?: "sub_${UUID.randomUUID().toString().take(8)}",
                             name = name.trim(),
                             amount = amount,
                             cycle = cycle,
@@ -869,6 +966,103 @@ fun AddSubscriptionSheetContent(
             contentAlignment = Alignment.Center
         ) {
             Text(strings.save, color = if (valid) colors.onPrimaryCta else colors.textMuted, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+
+        Spacer(Modifier.height(22.dp))
+    }
+}
+
+@Composable
+fun NotificationsSheetContent(
+    subscriptions: List<Subscription>,
+    onOpenSubscription: (Subscription) -> Unit,
+    onQuickMarkPaid: (Subscription) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalPxColors.current
+    val sortedSubs = remember(subscriptions) {
+        subscriptions.filter { it.active }.sortedBy { it.nextDueDateEpochMs }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Pengingat & Langganan", color = colors.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .bounceClick(pressedScale = 0.90f, onClick = onDismiss)
+                    .clip(CircleShape)
+                    .background(colors.elevated),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("×", color = colors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        if (sortedSubs.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.elevated)
+                    .padding(20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Belum ada jadwal tagihan langganan.", color = colors.textSecondary, fontSize = 13.sp)
+            }
+        } else {
+            sortedSubs.forEach { sub ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bounceClick(pressedScale = 0.97f) { onOpenSubscription(sub) }
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(colors.elevated)
+                        .border(1.dp, colors.border, RoundedCornerShape(16.dp))
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .clip(CircleShape)
+                                .background(Color(sub.colorHex))
+                        )
+                        Column {
+                            Text(sub.name, color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = "${Formatters.formatRupiah(sub.amount)} • Jatuh tempo ${Formatters.formatShortDate(sub.nextDueDateEpochMs)}",
+                                color = colors.textSecondary,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .bounceClick(pressedScale = 0.92f) { onQuickMarkPaid(sub) }
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colors.primaryCta)
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                    ) {
+                        Text("Bayar", color = colors.onPrimaryCta, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(22.dp))

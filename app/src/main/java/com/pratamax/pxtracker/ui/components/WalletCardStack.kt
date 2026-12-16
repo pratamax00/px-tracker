@@ -51,6 +51,7 @@ fun WalletCardStack(
     accounts: List<Account>,
     balances: Map<String, Long>,
     isBalanceHidden: Boolean,
+    expanded: Boolean = false,
     onCardClick: (Account) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -64,21 +65,27 @@ fun WalletCardStack(
     )
 
     val cardHeight = 180.dp
-    val baseStep = 58.dp + animatedExtraGap
+    val baseStep by animateDpAsState(
+        targetValue = (if (expanded) 192.dp else 60.dp) + animatedExtraGap,
+        animationSpec = MotionTokens.SpringWalletDp,
+        label = "walletBaseStep"
+    )
     val totalHeight = if (accounts.isEmpty()) 140.dp else cardHeight + baseStep * (accounts.size - 1)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(totalHeight)
-            .pointerInput(accounts.size) {
-                detectVerticalDragGestures(
-                    onDragEnd = { pullExpandPx = 0f },
-                    onDragCancel = { pullExpandPx = 0f },
-                    onVerticalDrag = { _, dragAmount ->
-                        pullExpandPx = (pullExpandPx + dragAmount).coerceIn(0f, 520f)
-                    }
-                )
+            .pointerInput(accounts.size, expanded) {
+                if (!expanded) {
+                    detectVerticalDragGestures(
+                        onDragEnd = { pullExpandPx = 0f },
+                        onDragCancel = { pullExpandPx = 0f },
+                        onVerticalDrag = { _, dragAmount ->
+                            pullExpandPx = (pullExpandPx + dragAmount).coerceIn(0f, 520f)
+                        }
+                    )
+                }
             }
     ) {
         accounts.forEachIndexed { index, account ->
@@ -88,7 +95,7 @@ fun WalletCardStack(
                 label = "cardY$index"
             )
             val cardScale by animateFloatAsState(
-                targetValue = 1f - ((accounts.size - 1 - index) * 0.012f).coerceAtMost(0.06f),
+                targetValue = if (expanded) 1f else (1f - ((accounts.size - 1 - index) * 0.012f).coerceAtMost(0.06f)),
                 animationSpec = MotionTokens.SpringWalletFloat,
                 label = "cardScale$index"
             )
@@ -104,7 +111,7 @@ fun WalletCardStack(
                         scaleX = cardScale
                         scaleY = cardScale
                     }
-                    .clickable {
+                    .bounceClick(pressedScale = 0.97f) {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onCardClick(account)
                     }

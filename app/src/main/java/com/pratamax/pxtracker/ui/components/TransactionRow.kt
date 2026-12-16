@@ -125,10 +125,10 @@ fun TransactionRowCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .bounceClick(pressedScale = 0.975f, onClick = onClick)
             .clip(RoundedCornerShape(18.dp))
             .background(colors.surface)
             .border(1.dp, colors.border, RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

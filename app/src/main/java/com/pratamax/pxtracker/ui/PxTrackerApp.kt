@@ -90,6 +90,7 @@ import com.pratamax.pxtracker.ui.screens.AddSubscriptionSheetContent
 import com.pratamax.pxtracker.ui.screens.AnalyticsScreen
 import com.pratamax.pxtracker.ui.screens.HomeScreen
 import com.pratamax.pxtracker.ui.screens.ManualEntryScreen
+import com.pratamax.pxtracker.ui.screens.NotificationsSheetContent
 import com.pratamax.pxtracker.ui.screens.SettingsScreen
 import com.pratamax.pxtracker.ui.screens.SubscriptionDetailScreen
 import com.pratamax.pxtracker.ui.screens.TransferSheetContent
@@ -129,6 +130,7 @@ fun PxTrackerApp(
     var showSplash by remember { mutableStateOf(true) }
     var subRoute by remember { mutableStateOf<SubRoute>(SubRoute.None) }
     var periodFilter by remember { mutableStateOf(PeriodFilter(null, null)) }
+    var analyticsInitialType by remember { mutableStateOf(TransactionType.EXPENSE) }
     var showPeriodPicker by remember { mutableStateOf(false) }
     var speedDialOpen by remember { mutableStateOf(false) }
 
@@ -137,6 +139,8 @@ fun PxTrackerApp(
     var showAddChooser by remember { mutableStateOf(false) }
     var showTransferSheet by remember { mutableStateOf(false) }
     var showAddSubscriptionSheet by remember { mutableStateOf(false) }
+    var editingSubscription by remember { mutableStateOf<Subscription?>(null) }
+    var showNotificationsSheet by remember { mutableStateOf(false) }
     var showReceiptSheet by remember { mutableStateOf(false) }
     var voiceConfirmDraft by remember { mutableStateOf<TransactionDraft?>(null) }
 
@@ -330,6 +334,35 @@ fun PxTrackerApp(
         showInstantSnackbar("Transaksi tersimpan")
     }
 
+    fun markSubscriptionPaid(sub: Subscription) {
+        val payAccountId = sub.accountId
+            ?: snapshot.accounts.firstOrNull { it.isPrimary }?.id
+            ?: snapshot.accounts.firstOrNull()?.id.orEmpty()
+        persist { current ->
+            val paymentTx = Transaction(
+                id = "tx_${UUID.randomUUID().toString().take(8)}",
+                type = TransactionType.EXPENSE,
+                title = sub.name,
+                amount = sub.amount,
+                accountId = payAccountId,
+                categoryId = "cat_bills",
+                timestampEpochMs = System.currentTimeMillis(),
+                note = "Pembayaran langganan ${sub.cycle.labelId}",
+                source = EntrySource.SUBSCRIPTION,
+                subscriptionId = sub.id
+            )
+            val updatedSubs = current.subscriptions.map {
+                if (it.id == sub.id) it.copy(nextDueDateEpochMs = TrackerDomain.advanceDueDate(it.nextDueDateEpochMs, it.cycle))
+                else it
+            }
+            current.copy(
+                transactions = listOf(paymentTx) + current.transactions,
+                subscriptions = updatedSubs
+            )
+        }
+        showInstantSnackbar("${sub.name} ditandai dibayar")
+    }
+
     val strings = stringsFor(snapshot.preferences.language)
 
     PxTrackerTheme(mode = snapshot.preferences.themeMode) {
@@ -393,11 +426,9 @@ fun PxTrackerApp(
                             },
                             onOpenPeriodPicker = { showPeriodPicker = true },
                             onOpenSettings = { subRoute = SubRoute.Settings },
-                            onOpenNotifications = {
-                                val activeSubs = snapshot.subscriptions.count { it.active }
-                                showInstantSnackbar("$activeSubs langganan aktif dipantau")
-                            },
-                            onOpenAnalyticsDetail = {
+                            onOpenNotifications = { showNotificationsSheet = true },
+                            onOpenAnalyticsDetail = { targetType ->
+                                analyticsInitialType = targetType
                                 scope.launch { pagerState.animateScrollToPage(3) }
                             },
                             onTransactionClick = { selectedTransaction = it }
@@ -414,6 +445,11 @@ fun PxTrackerApp(
                             },
                             onOpenTransfer = { showTransferSheet = true },
                             onOpenAddChooser = { showAddChooser = true },
+                            onOpenAddAccount = { subRoute = SubRoute.AddAccount() },
+                            onOpenAddSubscription = {
+                                editingSubscription = null
+                                showAddSubscriptionSheet = true
+                            },
                             onSubscriptionClick = { sub -> subRoute = SubRoute.SubscriptionDetail(sub.id) },
                             onCardClick = { acc -> subRoute = SubRoute.AccountDetail(acc.id) }
                         )
@@ -421,6 +457,7 @@ fun PxTrackerApp(
                         2 -> ActivityScreen(
                             periodFilter = periodFilter,
                             transactions = snapshot.transactions,
+                            accounts = snapshot.accounts,
                             accountsById = accountsById,
                             categoriesById = categoriesById,
                             onOpenPeriodPicker = { showPeriodPicker = true },
@@ -429,9 +466,12 @@ fun PxTrackerApp(
 
                         3 -> AnalyticsScreen(
                             periodFilter = periodFilter,
+                            initialType = analyticsInitialType,
                             transactions = snapshot.transactions,
+                            accountsById = accountsById,
                             categoriesById = categoriesById,
-                            onOpenPeriodPicker = { showPeriodPicker = true }
+                            onOpenPeriodPicker = { showPeriodPicker = true },
+                            onTransactionClick = { selectedTransaction = it }
                         )
                     }
                 }
@@ -604,33 +644,10 @@ fun PxTrackerApp(
                                     categoriesById = categoriesById,
                                     paymentHistory = history,
                                     onBack = { subRoute = SubRoute.None },
-                                    onMarkPaid = {
-                                        val payAccountId = sub.accountId
-                                            ?: snapshot.accounts.firstOrNull { it.isPrimary }?.id
-                                            ?: snapshot.accounts.firstOrNull()?.id.orEmpty()
-                                        persist { current ->
-                                            val paymentTx = Transaction(
-                                                id = "tx_${UUID.randomUUID().toString().take(8)}",
-                                                type = TransactionType.EXPENSE,
-                                                title = sub.name,
-                                                amount = sub.amount,
-                                                accountId = payAccountId,
-                                                categoryId = "cat_bills",
-                                                timestampEpochMs = System.currentTimeMillis(),
-                                                note = "Pembayaran langganan ${sub.cycle.labelId}",
-                                                source = EntrySource.SUBSCRIPTION,
-                                                subscriptionId = sub.id
-                                            )
-                                            val updatedSubs = current.subscriptions.map {
-                                                if (it.id == sub.id) it.copy(nextDueDateEpochMs = TrackerDomain.advanceDueDate(it.nextDueDateEpochMs, it.cycle))
-                                                else it
-                                            }
-                                            current.copy(
-                                                transactions = listOf(paymentTx) + current.transactions,
-                                                subscriptions = updatedSubs
-                                            )
-                                        }
-                                        showInstantSnackbar("${sub.name} ditandai dibayar")
+                                    onMarkPaid = { markSubscriptionPaid(sub) },
+                                    onEdit = {
+                                        editingSubscription = sub
+                                        showAddSubscriptionSheet = true
                                     },
                                     onDelete = {
                                         persist { current ->
@@ -747,11 +764,9 @@ fun PxTrackerApp(
                 ) {
                     VoiceConfirmationSheetContent(
                         draft = draft,
-                        account = accountsById[draft.accountId],
-                        category = categoriesById[draft.categoryId],
-                        onToggleType = { newType ->
-                            voiceConfirmDraft = draft.copy(type = newType)
-                        },
+                        accounts = snapshot.accounts,
+                        categories = snapshot.categories,
+                        onUpdateDraft = { updated -> voiceConfirmDraft = updated },
                         onEditFull = {
                             voiceConfirmDraft = null
                             subRoute = SubRoute.ManualEntry(draft)
@@ -761,6 +776,26 @@ fun PxTrackerApp(
                             voiceConfirmDraft = null
                         },
                         onDismiss = { voiceConfirmDraft = null }
+                    )
+                }
+            }
+
+            // Bottom Sheet: Notifications & Upcoming Subscriptions
+            if (showNotificationsSheet) {
+                ModalBottomSheet(
+                    onDismissRequest = { showNotificationsSheet = false },
+                    containerColor = colors.surface
+                ) {
+                    NotificationsSheetContent(
+                        subscriptions = snapshot.subscriptions,
+                        onOpenSubscription = { sub ->
+                            showNotificationsSheet = false
+                            subRoute = SubRoute.SubscriptionDetail(sub.id)
+                        },
+                        onQuickMarkPaid = { sub ->
+                            markSubscriptionPaid(sub)
+                        },
+                        onDismiss = { showNotificationsSheet = false }
                     )
                 }
             }
@@ -846,19 +881,35 @@ fun PxTrackerApp(
                 }
             }
 
-            // Bottom Sheet: Add Subscription
+            // Bottom Sheet: Add / Edit Subscription
             if (showAddSubscriptionSheet) {
                 ModalBottomSheet(
-                    onDismissRequest = { showAddSubscriptionSheet = false },
+                    onDismissRequest = {
+                        showAddSubscriptionSheet = false
+                        editingSubscription = null
+                    },
                     containerColor = colors.surface
                 ) {
                     AddSubscriptionSheetContent(
                         accounts = snapshot.accounts,
+                        editingSubscription = editingSubscription,
                         onSave = { sub ->
-                            persist { current -> current.copy(subscriptions = current.subscriptions + sub) }
-                            showInstantSnackbar("Langganan ${sub.name} ditambahkan")
+                            persist { current ->
+                                val exists = current.subscriptions.any { it.id == sub.id }
+                                val nextSubs = if (exists) {
+                                    current.subscriptions.map { if (it.id == sub.id) sub else it }
+                                } else {
+                                    current.subscriptions + sub
+                                }
+                                current.copy(subscriptions = nextSubs)
+                            }
+                            showInstantSnackbar("Langganan ${sub.name} tersimpan")
+                            editingSubscription = null
                         },
-                        onDismiss = { showAddSubscriptionSheet = false }
+                        onDismiss = {
+                            showAddSubscriptionSheet = false
+                            editingSubscription = null
+                        }
                     )
                 }
             }

@@ -2,6 +2,12 @@
 
 Seluruh perubahan penting pada repositori `px-tracker` dicatat pada berkas ini. Rilis terbaru berada di paling atas.
 
+## [v1.0.1] — 2026-12-16
+
+- **Interaktivitas Penuh & Umpan Balik Taktil (`bounceClick`):** Seluruh kartu, pil filter, dan tombol kini memiliki efek *spring press-scale* + haptik halus 120Hz serta animasi tata letak item (`animateItem`).
+- **Beranda, Dompet, Aktivitas & Analisis Lebih Dinamis:** Kartu `Pemasukan`/`Pengeluaran` di Beranda membuka Analisis langsung pada tab terkait; ikon Lonceng membuka sheet **Pengingat & Langganan** (dengan tombol `Bayar` instan); grup tanggal bisa dilipat/dibuka; Dompet memiliki tombol `Perluas`/`Tumpuk` tumpukan kartu dan kartu `+ Tambah` langganan; Aktivitas mendukung filter langsung lewat kartu ringkasan dan pil akun; rincian kategori di Analisis bisa diketuk untuk membuka daftar transaksi secara inline.
+- **Input Manual, Konfirmasi Suara & Ubah Langganan:** Tanggal & jam di Catat Manual kini membuka `DatePickerDialog` dan `TimePickerDialog` native, ditambah fitur `Tambah item` dinamis; `Sumber Dana` & `Kategori` di *bottom sheet* Konfirmasi Suara bisa diganti langsung sebelum *Slide-to-Save*; serta tombol `Ubah` langganan aktif di layar Detail Langganan.
+
 ## [v1.0.0] — 2026-12-15
 
 - **Rilis Perdana PX-Tracker (M3 Expressive × Apple Liquid Glass):** Aplikasi Android pencatat keuangan pribadi *offline-first* (`Kotlin` + `Jetpack Compose`, `arm64-v8a` + R8) dengan 4 tema live (`AMOLED #000000`, `Dark`, `Light`, `System`), 3 bahasa live (`id`, `en`, `zh`), logo 1:1 `PX TRACKER`, dan kunci refresh rate 120Hz/144Hz senyap.

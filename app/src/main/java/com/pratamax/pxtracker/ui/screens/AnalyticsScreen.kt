@@ -1,13 +1,13 @@
 package com.pratamax.pxtracker.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pratamax.pxtracker.core.Formatters
+import com.pratamax.pxtracker.data.Account
 import com.pratamax.pxtracker.data.Category
 import com.pratamax.pxtracker.data.PeriodFilter
 import com.pratamax.pxtracker.data.Transaction
@@ -49,6 +51,8 @@ import com.pratamax.pxtracker.ui.components.AnimatedRupiahText
 import com.pratamax.pxtracker.ui.components.CategorySlice
 import com.pratamax.pxtracker.ui.components.LiquidGlassSurface
 import com.pratamax.pxtracker.ui.components.PxIcons
+import com.pratamax.pxtracker.ui.components.TransactionRowCard
+import com.pratamax.pxtracker.ui.components.bounceClick
 import com.pratamax.pxtracker.ui.theme.LocalPxColors
 import com.pratamax.pxtracker.ui.theme.LocalPxStrings
 import com.pratamax.pxtracker.ui.theme.MotionTokens
@@ -57,15 +61,24 @@ import java.util.Locale
 @Composable
 fun AnalyticsScreen(
     periodFilter: PeriodFilter,
+    initialType: TransactionType,
     transactions: List<Transaction>,
+    accountsById: Map<String, Account>,
     categoriesById: Map<String, Category>,
-    onOpenPeriodPicker: () -> Unit
+    onOpenPeriodPicker: () -> Unit,
+    onTransactionClick: (Transaction) -> Unit
 ) {
     val colors = LocalPxColors.current
     val strings = LocalPxStrings.current
 
-    var selectedType by remember { mutableStateOf(TransactionType.EXPENSE) }
+    var selectedType by remember { mutableStateOf(initialType) }
     var useDonutChart by remember { mutableStateOf(true) }
+    var expandedCategoryId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(initialType) {
+        selectedType = initialType
+        expandedCategoryId = null
+    }
 
     val periodTxs = remember(transactions, periodFilter) {
         Formatters.filterByPeriod(transactions, periodFilter)
@@ -79,9 +92,13 @@ fun AnalyticsScreen(
 
     val activeTotal = if (selectedType == TransactionType.EXPENSE) totalExpense else totalIncome
 
-    val slices = remember(periodTxs, selectedType, categoriesById) {
+    val groupedByCategory = remember(periodTxs, selectedType) {
         periodTxs.filter { it.type == selectedType }
             .groupBy { it.categoryId }
+    }
+
+    val slices = remember(groupedByCategory, categoriesById) {
+        groupedByCategory
             .map { (catId, list) ->
                 val cat = categoriesById[catId]
                 CategorySlice(
@@ -100,7 +117,7 @@ fun AnalyticsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 112.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 114.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(key = "analytics_header") {
@@ -118,7 +135,7 @@ fun AnalyticsScreen(
                 LiquidGlassSurface(
                     shape = RoundedCornerShape(19.dp),
                     elevation = 8.dp,
-                    modifier = Modifier.clickable(onClick = onOpenPeriodPicker)
+                    modifier = Modifier.bounceClick(pressedScale = 0.94f, onClick = onOpenPeriodPicker)
                 ) {
                     Text(
                         text = "$periodLabel ▾",
@@ -141,6 +158,10 @@ fun AnalyticsScreen(
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .bounceClick(pressedScale = 0.96f) {
+                            selectedType = TransactionType.EXPENSE
+                            expandedCategoryId = null
+                        }
                         .clip(RoundedCornerShape(18.dp))
                         .background(if (expActive) colors.elevated else colors.surface)
                         .border(
@@ -148,7 +169,6 @@ fun AnalyticsScreen(
                             color = if (expActive) colors.primaryCta else colors.border,
                             shape = RoundedCornerShape(18.dp)
                         )
-                        .clickable { selectedType = TransactionType.EXPENSE }
                         .padding(14.dp)
                 ) {
                     Text(strings.expense, color = colors.textSecondary, fontSize = 11.sp)
@@ -166,6 +186,10 @@ fun AnalyticsScreen(
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .bounceClick(pressedScale = 0.96f) {
+                            selectedType = TransactionType.INCOME
+                            expandedCategoryId = null
+                        }
                         .clip(RoundedCornerShape(18.dp))
                         .background(if (incActive) colors.elevated else colors.surface)
                         .border(
@@ -173,7 +197,6 @@ fun AnalyticsScreen(
                             color = if (incActive) colors.income else colors.border,
                             shape = RoundedCornerShape(18.dp)
                         )
-                        .clickable { selectedType = TransactionType.INCOME }
                         .padding(14.dp)
                 ) {
                     Text(strings.income, color = colors.textSecondary, fontSize = 11.sp)
@@ -222,9 +245,9 @@ fun AnalyticsScreen(
                     ) {
                         Box(
                             modifier = Modifier
+                                .bounceClick(pressedScale = 0.92f) { useDonutChart = false }
                                 .clip(RoundedCornerShape(13.dp))
                                 .background(if (!useDonutChart) colors.primaryCta else Color.Transparent)
-                                .clickable { useDonutChart = false }
                                 .padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
                             Icon(
@@ -236,9 +259,9 @@ fun AnalyticsScreen(
                         }
                         Box(
                             modifier = Modifier
+                                .bounceClick(pressedScale = 0.92f) { useDonutChart = true }
                                 .clip(RoundedCornerShape(13.dp))
                                 .background(if (useDonutChart) colors.primaryCta else Color.Transparent)
-                                .clickable { useDonutChart = true }
                                 .padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
                             Icon(
@@ -273,7 +296,7 @@ fun AnalyticsScreen(
             }
         }
 
-        // Category Breakdown List
+        // Interactive Category Breakdown List (Tap to expand transactions!)
         items(slices, key = { it.categoryId }) { slice ->
             val pct = if (activeTotal > 0L) (slice.amount * 100f / activeTotal) else 0f
             val pctText = if (pct < 1f && pct > 0f) String.format(Locale.US, "%.1f%%", pct)
@@ -283,72 +306,118 @@ fun AnalyticsScreen(
                 animationSpec = MotionTokens.SpringExpressiveFloat,
                 label = "catBar_${slice.categoryId}"
             )
+            val isExpanded = expandedCategoryId == slice.categoryId
+            val catTxs = remember(groupedByCategory, slice.categoryId) {
+                groupedByCategory[slice.categoryId].orEmpty().sortedByDescending { it.timestampEpochMs }
+            }
 
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .animateItem()
                     .clip(RoundedCornerShape(18.dp))
                     .background(colors.surface)
-                    .border(1.dp, colors.border, RoundedCornerShape(18.dp))
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(slice.color.copy(alpha = 0.16f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = slice.name.firstOrNull()?.uppercase() ?: "•",
-                        color = slice.color,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
+                    .border(
+                        width = if (isExpanded) 1.5.dp else 1.dp,
+                        color = if (isExpanded) slice.color else colors.border,
+                        shape = RoundedCornerShape(18.dp)
                     )
-                }
-
-                Spacer(Modifier.width(12.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bounceClick(pressedScale = 0.98f) {
+                            expandedCategoryId = if (isExpanded) null else slice.categoryId
+                        }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(slice.color.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = slice.name,
-                            color = colors.textPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = Formatters.formatRupiah(slice.amount),
-                            color = colors.textPrimary,
-                            fontSize = 14.sp,
+                            text = slice.name.firstOrNull()?.uppercase() ?: "•",
+                            color = slice.color,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = "$pctText • ${slice.count} transaksi",
-                        color = colors.textSecondary,
-                        fontSize = 11.sp
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(colors.elevated)
-                    ) {
+
+                    Spacer(Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = slice.name,
+                                color = colors.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = Formatters.formatRupiah(slice.amount),
+                                color = colors.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "$pctText • ${slice.count} transaksi",
+                                color = colors.textSecondary,
+                                fontSize = 11.sp
+                            )
+                            Text(
+                                text = if (isExpanded) "Tutup ▴" else "Rincian ▾",
+                                color = colors.textMuted,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
                         Box(
                             modifier = Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(ratio)
+                                .fillMaxWidth()
+                                .height(5.dp)
                                 .clip(RoundedCornerShape(3.dp))
-                                .background(slice.color)
-                        )
+                                .background(colors.elevated)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(ratio)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(slice.color)
+                            )
+                        }
+                    }
+                }
+
+                AnimatedVisibility(visible = isExpanded) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        catTxs.forEach { tx ->
+                            TransactionRowCard(
+                                transaction = tx,
+                                account = accountsById[tx.accountId],
+                                category = categoriesById[tx.categoryId],
+                                onClick = { onTransactionClick(tx) }
+                            )
+                        }
                     }
                 }
             }

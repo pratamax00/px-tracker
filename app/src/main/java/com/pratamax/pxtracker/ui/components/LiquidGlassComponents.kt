@@ -122,10 +122,10 @@ fun GlassCircleButton(
     Box(
         modifier = modifier
             .size(size)
+            .bounceClick(pressedScale = 0.90f, onClick = onClick)
             .clip(CircleShape)
             .background(bg)
-            .border(1.dp, if (highlight) Color.Transparent else colors.glassBorder, CircleShape)
-            .clickable(onClick = onClick),
+            .border(1.dp, if (highlight) Color.Transparent else colors.glassBorder, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Icon(
