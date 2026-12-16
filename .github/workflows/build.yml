@@ -41,6 +41,9 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > release.jks
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "::error::KEYSTORE_BASE64 secret is missing! Refusing to sign a release tag with an ephemeral keystore (breaks OTA in-place updates)."
+            exit 1
           else
             keytool -genkeypair -v -keystore release.jks -storetype PKCS12 \
               -keyalg RSA -keysize 2048 -validity 10000 \

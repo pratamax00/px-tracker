@@ -2,6 +2,10 @@
 
 Seluruh perubahan penting pada repositori `px-tracker` dicatat pada berkas ini. Rilis terbaru berada di paling atas.
 
+## [v1.0.2] — 2026-12-16
+
+- **Keystore Permanen & Guard Anti-Gagal OTA:** Memasang keystore rilis permanen (`KEYSTORE_BASE64` di GitHub Secrets) dan menambahkan fail-fast guard pada `.github/workflows/build.yml` agar tag rilis `v*` tidak pernah ditandatangani dengan sertifikat sementara, sehingga seluruh pembaruan OTA dari `v1.0.2` ke versi berikutnya selalu berjalan mulus secara *in-place*.
+
 ## [v1.0.1] — 2026-12-16
 
 - **Interaktivitas Penuh & Umpan Balik Taktil (`bounceClick`):** Seluruh kartu, pil filter, dan tombol kini memiliki efek *spring press-scale* + haptik halus 120Hz serta animasi tata letak item (`animateItem`).

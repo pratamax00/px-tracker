@@ -11,7 +11,7 @@ Dokumen ini mengatur aturan kerja, invarian teknis, standar desain, dan batas ar
 5. **Offline-First & Penyimpanan Berversi**: seluruh data keuangan disimpan lokal pada `PxTrackerStore` (`schemaVersion = 1`) dengan pembacaan defensif (`opt*`) agar migrasi lintas versi selalu aman.
 6. **Snackbar Instan**: selalu panggil `snackbarHostState.currentSnackbarData?.dismiss()` sebelum `showSnackbar()`.
 7. **Sinkronisasi Wajib FigCraft**: setiap perubahan UI di kode Compose wajib disinkronkan ke `design/px-tracker.figcraft`, diverifikasi lewat screenshot, dan diekspor ke `design/preview.png`.
-8. **Keystore Permanen & `.gitignore`**: jangan pernah mengganti, menghapus, atau mem-commit `*.jks`, `*.keystore`, `*.p12`, `keystore.properties`, maupun folder `design/reff/` ke Git.
+8. **Keystore Permanen, OTA & `.gitignore`**: jangan pernah mengganti, menghapus, atau mem-commit `*.jks`, `*.keystore`, `*.p12`, `keystore.properties`, maupun folder `design/reff/` ke Git. Sebelum tag rilis `v*`, pastikan 4 GitHub Secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASS`, `KEY_ALIAS`, `KEY_PASS`) terpasang; CI wajib gagal cepat pada tag `v*` jika `KEYSTORE_BASE64` kosong agar update OTA tidak pernah rusak.
 
 ## Peta Kode Target
 
